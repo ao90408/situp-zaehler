@@ -1,5 +1,5 @@
 // Offline-Cache. Bei Änderungen an der App die Versionsnummer erhöhen.
-const CACHE = "situps-v1";
+const CACHE = "situps-v3";
 const DATEIEN = [
   "./",
   "index.html",

@@ -1,7 +1,7 @@
 {
-  "name": "Sit-Up-Zähler",
-  "short_name": "Sit-Ups",
-  "description": "Antippen und Sit-Ups mitzählen.",
+  "name": "Burpee-Zähler",
+  "short_name": "Burpees",
+  "description": "Antippen und Burpees mitzählen.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",

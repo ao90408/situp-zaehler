@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Sit-Ups</title>
+<title>Burpees</title>
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Sit-Ups">
+<meta name="apple-mobile-web-app-title" content="Burpees">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -60,7 +60,7 @@
   .tag .bar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
   .tag .bar i { display: block; height: 100%; background: var(--accent); border-radius: 5px; }
   .tag .n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
-  .runden { font-size: 12px; color: var(--muted); grid-column: 2 / 4; margin-top: -4px; }
+  .runden { font-size: 13px; color: var(--muted); grid-column: 1 / 4; margin-top: -2px; font-variant-numeric: tabular-nums; }
   .leer { color: var(--muted); font-size: 14px; padding: 4px 0 8px; }
   .loeschen { margin-top: 10px; background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; padding: 0; }
 
@@ -72,11 +72,11 @@
 </head>
 <body>
   <header>
-    <h1>Sit-Ups</h1>
+    <h1>Burpees</h1>
     <div class="heute">Heute: <b id="heute">0</b></div>
   </header>
 
-  <button id="tap" aria-label="Sit-Up zählen">
+  <button id="tap" aria-label="Burpee zählen">
     <div id="count">0</div>
     <div id="hint">Tippen zum Zählen</div>
   </button>
@@ -98,8 +98,8 @@
   const KEY = "situps.v1";
   const $ = id => document.getElementById(id);
 
-  // Zustand: aktuelle Runde + gespeicherte Runden {t: ISO-Zeit, n: Anzahl}
-  let state = { aktuell: 0, gestartet: null, runden: [] };
+  // Zustand: aktuelle Runde + gespeicherte Runden {t: erster Tipp, ende: letzter Tipp, n: Anzahl}
+  let state = { aktuell: 0, gestartet: null, letzter: null, runden: [] };
   try { Object.assign(state, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 
@@ -127,8 +127,17 @@
     for (const r of state.runden) {
       const k = tagKey(r.t);
       (tage[k] = tage[k] || { n: 0, runden: [] }).n += r.n;
-      tage[k].runden.push(r.n);
+      tage[k].runden.push(r);
     }
+    const WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+    const zwei = n => String(n).padStart(2, "0");
+    const wann = iso => { const x = new Date(iso); return `${WT[x.getDay()]} ${zwei(x.getDate())}.${zwei(x.getMonth() + 1)}., ${zwei(x.getHours())}:${zwei(x.getMinutes())}`; };
+    const dauer = r => {
+      if (!r.ende) return "";
+      const s = Math.max(0, Math.round((new Date(r.ende) - new Date(r.t)) / 1000));
+      return ` · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min`;
+    };
+    const rundeZeile = r => `<span class="runden">${wann(r.t)} · ${r.n} Burpees${dauer(r)}</span>`;
     const keys = Object.keys(tage).sort().reverse().slice(0, 30);
     const box = $("verlauf");
     if (!keys.length) { box.innerHTML = '<div class="leer">Noch keine Runden gespeichert.</div>'; return; }
@@ -139,7 +148,7 @@
       const label = k === heuteKey() ? "Heute" : fmt.format(new Date(y, m - 1, d));
       const t = tage[k];
       return `<div class="tag"><span class="d">${label}</span><span class="bar"><i style="width:${Math.max(4, t.n / max * 100)}%"></i></span><span class="n">${t.n}</span>`
-        + (t.runden.length > 1 ? `<span class="runden">${t.runden.length} Runden: ${t.runden.join(" + ")}</span>` : "")
+        + t.runden.slice().reverse().map(rundeZeile).join("")
         + `</div>`;
     }).join("") + '<button class="loeschen" id="loeschen">Verlauf löschen</button>';
     $("loeschen").onclick = () => {
@@ -169,7 +178,7 @@
     if (!e.isPrimary) return;           // zweiter Finger zählt nicht
     e.preventDefault();
     if (state.aktuell === 0) state.gestartet = new Date().toISOString();
-    state.aktuell++; save(); render(true);
+    state.aktuell++; state.letzter = new Date().toISOString(); save(); render(true);
     tap.classList.add("pressed"); vibe(15); wachHalten();
   });
   const los = () => tap.classList.remove("pressed");
@@ -177,15 +186,16 @@
   tap.addEventListener("pointercancel", los);
   tap.addEventListener("pointerleave", los);
   tap.addEventListener("contextmenu", e => e.preventDefault());
-  tap.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); state.aktuell++; save(); render(true); } });
+  tap.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (state.aktuell === 0) state.gestartet = new Date().toISOString(); state.aktuell++; state.letzter = new Date().toISOString(); save(); render(true); } });
 
   $("minus").onclick = () => { if (state.aktuell > 0) { state.aktuell--; save(); render(); vibe([8, 40, 8]); } };
 
   $("fertig").onclick = () => {
     if (!state.aktuell) return;
     const n = state.aktuell;
-    state.runden.push({ t: state.gestartet || new Date().toISOString(), n });
-    state.aktuell = 0; state.gestartet = null; save(); render();
+    const jetzt = new Date().toISOString();
+    state.runden.push({ t: state.gestartet || jetzt, ende: state.letzter || jetzt, n });
+    state.aktuell = 0; state.gestartet = null; state.letzter = null; save(); render();
     vibe(60); toast(`Runde gespeichert: ${n}`);
     if (lock) { lock.release(); lock = null; }
   };
