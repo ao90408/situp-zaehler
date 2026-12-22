@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Sit-Ups</title>
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sit-Ups">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --line: #334155;
+    --text: #f1f5f9; --muted: #94a3b8; --accent: #f97316; --accent2: #fb923c;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+  body { display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+
+  header { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 20px 6px; }
+  header h1 { font-size: 17px; font-weight: 600; margin: 0; letter-spacing: .02em; }
+  header .heute { font-size: 15px; color: var(--muted); }
+  header .heute b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+  #tap { flex: 1; margin: 8px 16px; border-radius: 28px; border: 0;
+    background: radial-gradient(circle at 50% 45%, #27344d 0%, var(--panel) 70%);
+    color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center;
+    touch-action: manipulation; cursor: pointer; transition: transform .06s ease, background .15s ease;
+    font: inherit; }
+  #tap.pressed { transform: scale(.985); background: radial-gradient(circle at 50% 45%, #3a2a1c 0%, var(--panel) 75%); }
+  #count { font-size: min(42vw, 30vh); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+    color: var(--accent); }
+  #count.bump { animation: bump .18s ease-out; }
+  @keyframes bump { 0% { transform: scale(1.08); } 100% { transform: scale(1); } }
+  #hint { margin-top: 14px; font-size: 15px; color: var(--muted); }
+
+  .actions { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; padding: 6px 16px 10px; }
+  .actions button { height: 56px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel);
+    color: var(--text); font: inherit; font-size: 17px; font-weight: 600; touch-action: manipulation; }
+  .actions button:active { background: #334155; }
+  .actions .primary { background: var(--accent); border-color: var(--accent); color: #1c0d02; }
+  .actions .primary:active { background: var(--accent2); }
+  .actions button:disabled { opacity: .4; }
+
+  details { margin: 0 16px 14px; background: var(--panel); border-radius: 16px; border: 1px solid var(--line); }
+  summary { padding: 14px 16px; font-size: 15px; font-weight: 600; list-style: none; display: flex; justify-content: space-between; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "▾"; color: var(--muted); }
+  details[open] summary::after { content: "▴"; }
+  .verlauf { padding: 0 16px 14px; max-height: 38vh; overflow-y: auto; }
+  .tag { display: grid; grid-template-columns: 92px 1fr 44px; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
+  .tag .d { color: var(--muted); }
+  .tag .bar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+  .tag .bar i { display: block; height: 100%; background: var(--accent); border-radius: 5px; }
+  .tag .n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .runden { font-size: 12px; color: var(--muted); grid-column: 2 / 4; margin-top: -4px; }
+  .leer { color: var(--muted); font-size: 14px; padding: 4px 0 8px; }
+  .loeschen { margin-top: 10px; background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; padding: 0; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px);
+    background: #f1f5f9; color: #0f172a; padding: 10px 18px; border-radius: 999px; font-size: 15px; font-weight: 600;
+    opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; white-space: nowrap; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Sit-Ups</h1>
+    <div class="heute">Heute: <b id="heute">0</b></div>
+  </header>
+
+  <button id="tap" aria-label="Sit-Up zählen">
+    <div id="count">0</div>
+    <div id="hint">Tippen zum Zählen</div>
+  </button>
+
+  <div class="actions">
+    <button id="minus" aria-label="Einen abziehen">−1</button>
+    <button id="fertig" class="primary">Runde beenden</button>
+  </div>
+
+  <details id="verlaufBox">
+    <summary>Verlauf</summary>
+    <div class="verlauf" id="verlauf"></div>
+  </details>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const KEY = "situps.v1";
+  const $ = id => document.getElementById(id);
+
+  // Zustand: aktuelle Runde + gespeicherte Runden {t: ISO-Zeit, n: Anzahl}
+  let state = { aktuell: 0, gestartet: null, runden: [] };
+  try { Object.assign(state, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+
+  const tagKey = d => { const x = new Date(d); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); };
+  const heuteKey = () => tagKey(Date.now());
+
+  function heuteSumme() {
+    const k = heuteKey();
+    return state.runden.filter(r => tagKey(r.t) === k).reduce((s, r) => s + r.n, 0) + state.aktuell;
+  }
+
+  function render(bump) {
+    const c = $("count");
+    c.textContent = state.aktuell;
+    if (bump) { c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump"); }
+    $("heute").textContent = heuteSumme();
+    $("hint").textContent = state.aktuell === 0 ? "Tippen zum Zählen" : "weiter so";
+    $("minus").disabled = state.aktuell === 0;
+    $("fertig").disabled = state.aktuell === 0;
+    renderVerlauf();
+  }
+
+  function renderVerlauf() {
+    const tage = {};
+    for (const r of state.runden) {
+      const k = tagKey(r.t);
+      (tage[k] = tage[k] || { n: 0, runden: [] }).n += r.n;
+      tage[k].runden.push(r.n);
+    }
+    const keys = Object.keys(tage).sort().reverse().slice(0, 30);
+    const box = $("verlauf");
+    if (!keys.length) { box.innerHTML = '<div class="leer">Noch keine Runden gespeichert.</div>'; return; }
+    const max = Math.max(...keys.map(k => tage[k].n));
+    const fmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" });
+    box.innerHTML = keys.map(k => {
+      const [y, m, d] = k.split("-").map(Number);
+      const label = k === heuteKey() ? "Heute" : fmt.format(new Date(y, m - 1, d));
+      const t = tage[k];
+      return `<div class="tag"><span class="d">${label}</span><span class="bar"><i style="width:${Math.max(4, t.n / max * 100)}%"></i></span><span class="n">${t.n}</span>`
+        + (t.runden.length > 1 ? `<span class="runden">${t.runden.length} Runden: ${t.runden.join(" + ")}</span>` : "")
+        + `</div>`;
+    }).join("") + '<button class="loeschen" id="loeschen">Verlauf löschen</button>';
+    $("loeschen").onclick = () => {
+      if (confirm("Den ganzen Verlauf löschen? Das lässt sich nicht rückgängig machen.")) { state.runden = []; save(); render(); }
+    };
+  }
+
+  function toast(text) {
+    const t = $("toast");
+    t.textContent = text; t.classList.add("show");
+    clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 1600);
+  }
+
+  const vibe = ms => { if (navigator.vibrate) navigator.vibrate(ms); };
+
+  // Bildschirm während des Zählens anlassen (wo unterstützt)
+  let lock = null;
+  async function wachHalten() {
+    try { if ("wakeLock" in navigator && !lock) { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => lock = null); } } catch (e) {}
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && state.aktuell > 0) wachHalten(); });
+
+  // Zählen: pointerdown reagiert sofort, ohne Verzögerung durch Doppeltipp-Erkennung
+  const tap = $("tap");
+  tap.addEventListener("pointerdown", e => {
+    if (e.button && e.button !== 0) return;
+    if (!e.isPrimary) return;           // zweiter Finger zählt nicht
+    e.preventDefault();
+    if (state.aktuell === 0) state.gestartet = new Date().toISOString();
+    state.aktuell++; save(); render(true);
+    tap.classList.add("pressed"); vibe(15); wachHalten();
+  });
+  const los = () => tap.classList.remove("pressed");
+  tap.addEventListener("pointerup", los);
+  tap.addEventListener("pointercancel", los);
+  tap.addEventListener("pointerleave", los);
+  tap.addEventListener("contextmenu", e => e.preventDefault());
+  tap.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); state.aktuell++; save(); render(true); } });
+
+  $("minus").onclick = () => { if (state.aktuell > 0) { state.aktuell--; save(); render(); vibe([8, 40, 8]); } };
+
+  $("fertig").onclick = () => {
+    if (!state.aktuell) return;
+    const n = state.aktuell;
+    state.runden.push({ t: state.gestartet || new Date().toISOString(), n });
+    state.aktuell = 0; state.gestartet = null; save(); render();
+    vibe(60); toast(`Runde gespeichert: ${n}`);
+    if (lock) { lock.release(); lock = null; }
+  };
+
+  // Tageswechsel bei offener App
+  setInterval(() => $("heute").textContent = heuteSumme(), 60000);
+
+  render();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+})();
+</script>
+</body>
+</html>
